@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#F4EFE6" />
+<title>Swing AI — AI swing analysis from your phone</title>
+<meta name="description" content="Swing AI analyzes your golf swing from a single phone video and gives you instant, coach-level feedback." />
+
+<meta property="og:title" content="Swing AI" />
+<meta property="og:description" content="AI swing analysis from your phone." />
+<meta property="og:type" content="website" />
+<meta name="twitter:card" content="summary_large_image" />
+
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+
+<style>
+  :root {
+    --sand:        #F4EFE6;
+    --sand-deep:   #ECE4D2;
+    --fairway:     #1F3D2B;
+    --fairway-hi:  #2A5239;
+    --ink:         #0A1A12;
+    --ink-soft:    rgba(10, 26, 18, 0.55);
+    --ink-faint:   rgba(10, 26, 18, 0.12);
+    --line:        rgba(31, 61, 43, 0.10);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+    color: var(--ink);
+    background: var(--sand);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    min-height: 100svh;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: "";
+    position: fixed; inset: 0;
+    background:
+      radial-gradient(1200px 800px at 20% 0%, rgba(255, 246, 224, 0.55), transparent 60%),
+      radial-gradient(900px 700px at 100% 100%, rgba(31, 61, 43, 0.06), transparent 60%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .contours {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 0;
+    pointer-events: none;
+    color: var(--line);
+  }
+  .contours path { fill: none; stroke: currentColor; stroke-width: 1; vector-effect: non-scaling-stroke; }
+
+  .grain {
+    position: fixed; inset: 0;
+    z-index: 0; pointer-events: none;
+    opacity: 0.35;
+    mix-blend-mode: multiply;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.045 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  }
+
+  main {
+    position: relative;
+    z-index: 1;
+    min-height: 100svh;
+    display: grid;
+    grid-template-rows: 1fr auto;
+    padding: clamp(20px, 4vw, 40px);
+  }
+
+  .hero {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: clamp(28px, 5vh, 56px);
+    padding: 8vh 16px 4vh;
+  }
+
+  .mark {
+    font-family: 'Fraunces', Georgia, serif;
+    font-weight: 400;
+    font-size: clamp(56px, 12vw, 140px);
+    letter-spacing: -0.04em;
+    line-height: 0.95;
+    color: var(--fairway);
+    font-feature-settings: "ss01" on, "ss02" on;
+  }
+  .mark .dot {
+    display: inline-block;
+    width: 0.18em; height: 0.18em;
+    border-radius: 50%;
+    background: var(--fairway);
+    margin: 0 0.04em 0.05em 0.02em;
+    vertical-align: middle;
+    transform: translateY(-0.18em);
+  }
+
+  .tagline {
+    font-size: clamp(15px, 1.6vw, 18px);
+    font-weight: 400;
+    letter-spacing: -0.005em;
+    color: var(--ink-soft);
+    max-width: 36ch;
+    line-height: 1.45;
+  }
+
+  .cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    padding: 18px 28px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--fairway);
+    color: var(--sand);
+    font: 500 16px/1 'Inter', sans-serif;
+    letter-spacing: 0.005em;
+    cursor: pointer;
+    text-decoration: none;
+    transition: transform 200ms cubic-bezier(.2,.7,.2,1), background 200ms ease, box-shadow 300ms ease;
+    box-shadow:
+      0 1px 0 rgba(255,255,255,0.08) inset,
+      0 12px 28px -14px rgba(31, 61, 43, 0.55),
+      0 2px 4px rgba(31, 61, 43, 0.18);
+    will-change: transform;
+  }
+  .cta:hover { background: var(--fairway-hi); transform: translateY(-1px); }
+  .cta:active { transform: translateY(0); }
+  .cta:focus-visible { outline: 2px solid var(--fairway); outline-offset: 4px; }
+
+  .cta .arrow {
+    display: inline-block;
+    width: 18px; height: 18px;
+    transition: transform 200ms cubic-bezier(.2,.7,.2,1);
+  }
+  .cta:hover .arrow { transform: translate(2px, -2px); }
+
+  .platform-hint {
+    font-size: 12px;
+    color: var(--ink-soft);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  footer {
+    position: relative;
+    z-index: 1;
+    padding: 28px 8px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    color: var(--ink-soft);
+    font-size: 13px;
+    letter-spacing: 0.01em;
+  }
+  footer nav { display: flex; gap: 22px; }
+  footer a {
+    color: inherit;
+    text-decoration: none;
+    transition: color 150ms ease;
+    position: relative;
+  }
+  footer a:hover { color: var(--fairway); }
+  footer a::after {
+    content: "";
+    position: absolute;
+    left: 0; right: 0; bottom: -3px;
+    height: 1px;
+    background: currentColor;
+    transform: scaleX(0);
+    transform-origin: left center;
+    transition: transform 220ms cubic-bezier(.2,.7,.2,1);
+  }
+  footer a:hover::after { transform: scaleX(1); }
+
+  footer .copy { font-variant-numeric: tabular-nums; }
+
+  @media (max-width: 540px) {
+    footer { flex-direction: column; gap: 12px; padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+    footer nav { gap: 18px; }
+  }
+
+  /* Platform chooser (desktop) */
+  .chooser-overlay {
+    position: fixed; inset: 0;
+    display: grid; place-items: center;
+    background: rgba(10, 26, 18, 0.42);
+    z-index: 50;
+    animation: fade 200ms ease forwards;
+  }
+  .chooser-card {
+    background: var(--sand);
+    border-radius: 22px;
+    padding: 28px;
+    width: min(360px, calc(100vw - 32px));
+    box-shadow: 0 30px 80px -20px rgba(10, 26, 18, 0.45);
+    text-align: center;
+  }
+  .chooser-card h2 {
+    font-family: 'Fraunces', serif; font-weight: 400;
+    font-size: 24px; color: var(--fairway);
+    margin-bottom: 6px; letter-spacing: -0.02em;
+  }
+  .chooser-card p { font-size: 13px; color: var(--ink-soft); margin-bottom: 20px; }
+  .chooser-card .row { display: grid; gap: 10px; }
+  .chooser-card .btn {
+    display: block; padding: 14px 18px; border-radius: 12px;
+    background: var(--fairway); color: var(--sand);
+    text-decoration: none; font-weight: 500; font-size: 15px;
+    transition: background 180ms ease;
+  }
+  .chooser-card .btn.alt {
+    background: transparent; color: var(--fairway);
+    border: 1px solid rgba(31, 61, 43, 0.18);
+  }
+  .chooser-card .btn:hover { background: var(--fairway-hi); }
+  .chooser-card .btn.alt:hover { background: rgba(31, 61, 43, 0.06); }
+  .chooser-card .close {
+    margin-top: 16px; background: none; border: 0;
+    color: var(--ink-soft); font-size: 12px; cursor: pointer;
+    letter-spacing: 0.04em; text-transform: uppercase;
+  }
+  @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+
+  /* Entrance — quiet, not flashy */
+  .reveal { opacity: 0; transform: translateY(8px); animation: rise 900ms cubic-bezier(.2,.7,.2,1) forwards; }
+  .reveal-1 { animation-delay: 80ms; }
+  .reveal-2 { animation-delay: 240ms; }
+  .reveal-3 { animation-delay: 400ms; }
+  @keyframes rise { to { opacity: 1; transform: translateY(0); } }
+
+  @media (prefers-reduced-motion: reduce) {
+    .reveal { opacity: 1; transform: none; animation: none; }
+    .cta, .cta .arrow, footer a::after, .chooser-overlay { transition: none; animation: none; }
+  }
+</style>
+</head>
+<body>
+
+<svg class="contours" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  <g>
+    <path d="M -50 120 C 220 60, 480 200, 760 140 S 1240 80, 1500 180" />
+    <path d="M -50 180 C 240 110, 520 260, 800 200 S 1260 140, 1500 240" />
+    <path d="M -50 240 C 260 170, 560 320, 840 260 S 1280 200, 1500 300" />
+    <path d="M -50 310 C 280 240, 600 390, 880 330 S 1300 270, 1500 370" />
+    <path d="M -50 390 C 300 320, 640 470, 920 410 S 1320 350, 1500 450" />
+    <path d="M -50 480 C 320 410, 680 560, 960 500 S 1340 440, 1500 540" />
+    <path d="M -50 580 C 340 510, 720 660, 1000 600 S 1360 540, 1500 640" />
+    <path d="M -50 690 C 360 620, 760 770, 1040 710 S 1380 650, 1500 750" />
+    <path d="M -50 810 C 380 740, 800 880, 1080 820 S 1400 760, 1500 860" />
+  </g>
+</svg>
+
+<div class="grain" aria-hidden="true"></div>
+
+<main>
+  <section class="hero">
+    <h1 class="mark reveal reveal-1">Swing<span class="dot"></span>AI</h1>
+
+    <p class="tagline reveal reveal-2">
+      AI swing analysis from your phone. Record once, see exactly what to fix.
+    </p>
+
+    <a id="cta" class="cta reveal reveal-3" href="#" aria-label="Download Swing AI">
+      <span class="label">Download Swing AI</span>
+      <svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <line x1="7" y1="17" x2="17" y2="7"></line>
+        <polyline points="7 7 17 7 17 17"></polyline>
+      </svg>
+    </a>
+
+    <p id="platform-hint" class="platform-hint reveal reveal-3" hidden></p>
+  </section>
+
+  <footer>
+    <span class="copy">© <span id="year"></span> Swing AI</span>
+    <nav>
+      <a href="terms.html">Terms</a>
+      <a href="privacy.html">Privacy</a>
+    </nav>
+  </footer>
+</main>
+
+<script>
+  // ============================================================
+  // Edit these two URLs once your store listings are live.
+  // ============================================================
+  const APP_STORE_URL  = "https://apps.apple.com/app/swing-ai/id0000000000";
+  const PLAY_STORE_URL = "https://play.google.com/store/apps/details?id=com.swingai.app";
+
+  (function () {
+    const cta  = document.getElementById("cta");
+    const hint = document.getElementById("platform-hint");
+    const ua   = navigator.userAgent || "";
+
+    const isIOS     = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    const isAndroid = /Android/i.test(ua);
+
+    if (isIOS) {
+      cta.href = APP_STORE_URL;
+      cta.querySelector(".label").textContent = "Download on the App Store";
+    } else if (isAndroid) {
+      cta.href = PLAY_STORE_URL;
+      cta.querySelector(".label").textContent = "Get it on Google Play";
+    } else {
+      cta.href = APP_STORE_URL;
+      cta.addEventListener("click", function (e) {
+        e.preventDefault();
+        showChooser();
+      });
+      hint.hidden = false;
+      hint.textContent = "iOS · Android";
+    }
+
+    document.getElementById("year").textContent = String(new Date().getFullYear());
+
+    function makeLink(href, text, alt) {
+      const a = document.createElement("a");
+      a.className = alt ? "btn alt" : "btn";
+      a.href = href;
+      a.target = "_blank";
+      a.rel = "noopener";
+      a.textContent = text;
+      return a;
+    }
+
+    function showChooser() {
+      const existing = document.getElementById("chooser");
+      if (existing) { existing.remove(); return; }
+
+      const overlay = document.createElement("div");
+      overlay.id = "chooser";
+      overlay.className = "chooser-overlay";
+      overlay.setAttribute("role", "dialog");
+      overlay.setAttribute("aria-label", "Choose your platform");
+
+      const card = document.createElement("div");
+      card.className = "chooser-card";
+
+      const h2 = document.createElement("h2");
+      h2.textContent = "Get Swing AI";
+
+      const p = document.createElement("p");
+      p.textContent = "Pick your phone";
+
+      const row = document.createElement("div");
+      row.className = "row";
+      row.appendChild(makeLink(APP_STORE_URL,  "App Store · iPhone",       false));
+      row.appendChild(makeLink(PLAY_STORE_URL, "Google Play · Android",    true));
+
+      const close = document.createElement("button");
+      close.type = "button";
+      close.className = "close";
+      close.textContent = "Close";
+
+      card.appendChild(h2);
+      card.appendChild(p);
+      card.appendChild(row);
+      card.appendChild(close);
+      overlay.appendChild(card);
+      document.body.appendChild(overlay);
+
+      function dismiss() {
+        overlay.remove();
+        document.removeEventListener("keydown", onKey);
+      }
+      function onKey(e) { if (e.key === "Escape") dismiss(); }
+
+      overlay.addEventListener("click", function (e) { if (e.target === overlay) dismiss(); });
+      close.addEventListener("click", dismiss);
+      document.addEventListener("keydown", onKey);
+    }
+  })();
+</script>
+</body>
+</html>
